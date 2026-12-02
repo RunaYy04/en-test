@@ -1,0 +1,4 @@
+{
+  "vue.suggest.componentNameCasing": "alwaysKebabCase",
+  "vue.suggest.propNameCasing": "alwaysKebabCase"
+}

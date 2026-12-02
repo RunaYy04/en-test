@@ -1,0 +1,24 @@
+{
+	"packageManager": "pnpm@10.26.1",
+	"scripts": {
+		"mac:start": "node scripts/mac-services.mjs dev",
+		"mac:stop": "node scripts/mac-services.mjs stop",
+		"mac:services": "node scripts/mac-services.mjs start",
+		"db:generate": "pnpm --filter @en/server exec prisma generate",
+		"db:migrate": "pnpm --filter @en/server exec prisma migrate deploy",
+		"db:seed": "pnpm --filter @en/server exec prisma db seed",
+		"db:import-words": "pnpm --filter @en/server exec tsx prisma/import-words.ts",
+		"tracker:build": "pnpm --filter @en/tracker build",
+		"tracker": "pnpm --filter @en/tracker dev",
+		"web": "pnpm --filter @en/tracker build && pnpm --filter @en/web dev",
+		"server": "pnpm --filter @en/server start:dev",
+		"ai": "pnpm --filter @en/server start:dev ai",
+		"all": "concurrently \"pnpm run web\" \"pnpm run server\" \"pnpm run ai\""
+	},
+	"dependencies": {
+		"@types/md5": "^2.3.6",
+		"concurrently": "^9.2.1",
+		"dayjs": "^1.11.20",
+		"md5": "^2.3.0"
+	}
+}
