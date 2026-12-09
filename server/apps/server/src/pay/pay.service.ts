@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { TradeStatus } from '@libs/shared/generated/prisma/enums';
+import { Prisma } from '@libs/shared/generated/prisma/client';
 import { SocketGateway } from '../socket/socket.gateway';
 
 @Injectable()
@@ -77,33 +78,41 @@ export class PayService {
   }
 
   async notify(req: Request) {
-    await this.prismaService.$transaction(async (tx) => {
-      //1.更新支付库 支付时间 + 支付宝交易号 + 支付状态
-      const paymentRecord = await tx.paymentRecord.update({
-        where: {
-          outTradeNo: req.body.out_trade_no, //拿到了订单编号
-        },
-        data: {
-          tradeNo: req.body.trade_no, //拿到了支付宝交易号
-          tradeStatus: TradeStatus.TRADE_SUCCESS, //拿到了支付状态
-          sendPayTime: dayjs(req.body.gmt_payment).toDate(), //拿到了支付时间
-        },
-      });
+    try {
+      await this.prismaService.$transaction(async (tx) => {
+        //1.更新支付库 支付时间 + 支付宝交易号 + 支付状态
+        const paymentRecord = await tx.paymentRecord.update({
+          where: {
+            outTradeNo: req.body.out_trade_no, //拿到了订单编号
+          },
+          data: {
+            tradeNo: req.body.trade_no, //拿到了支付宝交易号
+            tradeStatus: TradeStatus.TRADE_SUCCESS, //拿到了支付状态
+            sendPayTime: dayjs(req.body.gmt_payment).toDate(), //拿到了支付时间
+          },
+        });
 
-      //2.创建我的课程
-      const body = JSON.parse(req.body.body) as { courseId: string; userId: string };
-      await tx.courseRecord.create({
-        data: {
-          userId: body.userId, //拿到了用户id
-          courseId: body.courseId, //拿到了课程id
-          isPurchased: true, //是否购买
-          paymentRecordId: paymentRecord.id, //拿到了支付记录id
-        },
-      });
+        //2.创建我的课程
+        const body = JSON.parse(req.body.body) as { courseId: string; userId: string };
+        await tx.courseRecord.create({
+          data: {
+            userId: body.userId, //拿到了用户id
+            courseId: body.courseId, //拿到了课程id
+            isPurchased: true, //是否购买
+            paymentRecordId: paymentRecord.id, //拿到了支付记录id
+          },
+        });
 
-      //加一个通知前端socket
-      this.socketGateway.emitPaymentSuccess(body.userId);
-    });
-    return "success";
+        //加一个通知前端socket
+        this.socketGateway.emitPaymentSuccess(body.userId);
+      });
+    } catch (error) {
+      // 唯一性约束冲突（P2002）说明之前已入库，直接返回 success 停止支付宝重试
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return 'success';
+      }
+      throw error;
+    }
+    return 'success';
   }
 }
