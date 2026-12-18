@@ -19,11 +19,12 @@ export class Tracker {
         //IIFE立即执行函数
         this.initPromise = (async () => {
             let config = this.config
-            const visitorId = await getFingerprint(config)
+            const visitorIdPromise = getFingerprint(config)
+            reportPv(visitorIdPromise, config)
+            const visitorId = await visitorIdPromise
             this.visitorId = visitorId
             reportEvent(visitorId, config) //事件上报
             reportError(visitorId, config) //错误上报
-            reportPv(visitorId, config) //页面上报
             reportPerformance(visitorId, config) //性能上报
         })()
         return this.initPromise
