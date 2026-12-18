@@ -29,11 +29,17 @@ serverApi.interceptors.request.use(config => {
 serverApi.interceptors.response.use(res => {
     return res.data
 }, async error => {
+    const originalRequest = error.config
+    const status = error.response?.status
+    if (originalRequest?.retriesLeft > 0 && (!status || status >= 500)) {
+        originalRequest.retriesLeft--
+        return serverApi(originalRequest)
+    }
     if(error.code === "ERR_NETWORK"){
         ElMessage.error('网络连接失败,请重试')
         return Promise.reject(error)
     }
-    if (error.response.status !== 401) {
+    if (status !== 401) {
         ElMessage.error('服务器异常,请稍后再试')
         //其他code码就直接抛出异常
         return Promise.reject(error)
@@ -42,7 +48,6 @@ serverApi.interceptors.response.use(res => {
     const userStore = useUserStore()
     const accessToken = userStore.getAccessToken
     const refreshToken = userStore.getRefreshToken
-    const originalRequest = error.config //读取原始请求
     if (!accessToken || !refreshToken) {
         userStore.logout() //清空user
         ElMessage.error('登录已过期,请重新登录')

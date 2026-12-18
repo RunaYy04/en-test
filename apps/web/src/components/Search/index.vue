@@ -32,32 +32,36 @@ import { ElMessage } from 'element-plus';
 const wordList = ref<Word[]>([]) //搜索结果
 const isShow = ref(false)//弹出框的显示
 
-let timer: number | null = null
-const search = customRef((track, trigger) => {
+let sequence = 0
+const search = customRef<string>((track, trigger) => {
     let value = ''
+    let timer: number
     return {
         get() {
-            track()//告诉vue追踪value的值
+            track()
             return value
         },
-        set(newValue: string) {
+        set(newValue) {
             value = newValue
-            if (timer) {
-                clearTimeout(timer)
-            }
-            timer = setTimeout(() => {
-                console.log(value)
-                getList()
-                trigger();//告诉vue value值触发,从而触发依赖
+            const id = ++sequence
+            clearTimeout(timer)
+            if (wordList.value.length) wordList.value = []
+            timer = window.setTimeout(() => {
+                trigger()
+                if (newValue.trim()) getList(newValue, id)
             }, 500)
         }
     }
 })
 
-const getList = async () => {
-    const res = await getWordBookList({ word: search.value, page: 1, pageSize: 20 })
-    if (res.success) {
-        wordList.value = res.data.list
+const getList = async (word: string, id: number) => {
+    try {
+        const res = await getWordBookList({ word, page: 1, pageSize: 20 }, 5)
+        if (id === sequence && word === search.value && res.success) {
+            wordList.value = res.data.list
+        }
+    } catch {
+        // 请求失败由响应拦截器提示
     }
 }
 
