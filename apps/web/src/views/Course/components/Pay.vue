@@ -63,7 +63,7 @@
 
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import type { Course } from '@en/common/course';
 import { ElMessage } from 'element-plus';
 import { uploadUrl } from '@/apis';
@@ -92,6 +92,8 @@ watch(modelValue, (newVal) => {
         socket?.off('paymentSuccess');
     }
 })
+
+onUnmounted(() => getSocket()?.off('paymentSuccess'));
 
 //图片地址
 const imageSrc = (url: string) => {
