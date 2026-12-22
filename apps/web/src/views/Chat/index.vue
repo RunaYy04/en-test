@@ -1,18 +1,17 @@
 <template>
     <div class="w-[1200px] mx-auto flex mt-10">
         <Conversations @onGetRole="getRole" />
-        <Bubble :list="list" @onSendMessage="sendMessage" />
+        <Bubble :list="list" :loading="isGenerating" @onSendMessage="sendMessage" />
     </div>
 </template>
 <script setup lang="ts">
 import Conversations from './components/Conversations.vue';
 import Bubble from './components/Bubble.vue';
 import { useUserStore } from '@/stores/user';
-import { onMounted, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import { getChatHistory } from '@/apis/chat';
 import type { ChatDto, ChatMessage, ChatMessageList, ChatRoleType } from '@en/common/chat';
 import { sse, CHAT_URL } from '@/apis/sse/index.ts';
-import chat from '@/router/chat/index.ts';
 
 const useStore = useUserStore()
 const userId = useStore.user?.id
@@ -29,19 +28,33 @@ const getRole = async (roleTemp: ChatRoleType) => {
     list.value = res.data
 }
 
-const sendMessage = (message: string, deepThink: boolean, webSearch: boolean) => {
-    list.value.push({ role: 'human', content: message, type: 'chat' })
-    list.value.push({ role: 'ai', content: '', type: 'chat' })
-    sse<ChatMessage, ChatDto>(CHAT_URL, 'POST', {
-        role: role.value, content: message, userId: userId!, deepThink, webSearch
-    }, (data) => {
-        if (data.type === 'reasoning') {
-            list.value[list.value.length - 1]!.reasoning += data.content
-        }
-        if (data.type === 'chat') {
-            list.value[list.value.length - 1]!.content += data.content
-        }
+const isGenerating = ref(false)
+
+const sendMessage = async (message: string, deepThink: boolean, webSearch: boolean) => {
+    if (isGenerating.value) return
+
+    const aiMessage = reactive<ChatMessage>({
+        role: 'ai', content: '', reasoning: '', type: 'chat'
     })
+    list.value.push({ role: 'human', content: message, type: 'chat' }, aiMessage)
+    isGenerating.value = true
+
+    try {
+        await sse<ChatMessage, ChatDto>(CHAT_URL, 'POST', {
+            role: role.value, content: message, userId: userId!, deepThink, webSearch
+        }, (data) => {
+            if (data.type === 'reasoning') {
+                aiMessage.reasoning += data.content
+            } else if (data.type === 'chat') {
+                aiMessage.content += data.content
+            }
+        })
+    } catch (error) {
+        console.error(error)
+        aiMessage.content += '\n\n回答中断，请重试。'
+    } finally {
+        isGenerating.value = false
+    }
 }
 
 onMounted(() => {

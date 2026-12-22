@@ -51,7 +51,7 @@
                 <el-button class="ml-2" :icon="isRecording ? Mute : Microphone"
                     :type="isRecording ? 'danger' : 'default'" circle
                     @click="isRecording ? stopRecording() : startRecording()"></el-button>
-                <el-button :icon="Position" type="primary" @click="sendMessage"></el-button>
+                <el-button :icon="Position" :loading="loading" type="primary" @click="sendMessage"></el-button>
             </div>
         </div>
     </div>
@@ -81,13 +81,14 @@ const chatRef = useTemplateRef<HTMLDivElement>('chatRef')//读取DOM元素
 const emits = defineEmits(['onSendMessage'])
 
 const props = defineProps<{
+    loading: boolean
     list?: ChatMessageList  //消息列表,后续通过props传入
 }>()
 
 const message = ref<string>()
 //发送消息
 const sendMessage = () => {
-    if (!message.value) return
+    if (props.loading || !message.value?.trim()) return
     emits('onSendMessage', message.value, deepThink.value, webSearch.value)
     message.value = ''
 }
