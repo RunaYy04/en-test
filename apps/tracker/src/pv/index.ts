@@ -1,16 +1,20 @@
 import type { PvDto, TrackerConfig } from '@en/common/tracker';
 import { report } from '@/report';
 
-export const reportPv = (visitorIdPromise: Promise<string>, config: TrackerConfig) => {
+export const reportPv = (getVisitorId: () => Promise<string>, config: TrackerConfig) => {
     const reportView = async () => {
         const { href, protocol, host, hash, pathname } = window.location
-        const body: PvDto = {
-            url: protocol + '//' + host,
-            referrer: document.referrer,
-            path: href.includes('#') ? '/' + hash : pathname,
-            visitorId: await visitorIdPromise,
+        try {
+            const body: PvDto = {
+                url: protocol + '//' + host,
+                referrer: document.referrer,
+                path: href.includes('#') ? '/' + hash : pathname,
+                visitorId: await getVisitorId(),
+            }
+            await report(config.baseUrl + config.pv.api, body)
+        } catch (error) {
+            console.warn('[Tracker] PV 上报失败', error)
         }
-        report(config.baseUrl + config.pv.api, body)
     }
 
     reportView() //初始化上报

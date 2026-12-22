@@ -7,35 +7,35 @@ import { reportPerformance } from '@/performance';
 import { reportFetch } from '@/report';
 export class Tracker {
     private config: TrackerConfig
-    private visitorId: string | null = null
-    private initPromise: Promise<void> | null = null
+    private initPromise: Promise<string> | null = null
+
     constructor(config: TrackerConfig) {
         this.config = config
-        this.init() //初始化方法
+        reportPv(() => this.init(), config)
     }
-    //protected 允许子类和内部使用
-    protected async init() {
-        if (this.initPromise) return this.initPromise //确保他是同一个promise
-        //IIFE立即执行函数
-        this.initPromise = (async () => {
-            let config = this.config
-            const visitorIdPromise = getFingerprint(config)
-            reportPv(visitorIdPromise, config)
-            const visitorId = await visitorIdPromise
-            this.visitorId = visitorId
-            reportEvent(visitorId, config) //事件上报
-            reportError(visitorId, config) //错误上报
-            reportPerformance(visitorId, config) //性能上报
-        })()
+
+    protected init(): Promise<string> {
+        if (this.initPromise) return this.initPromise
+
+        const config = this.config
+        this.initPromise = getFingerprint(config)
+            .catch((error) => {
+                this.initPromise = null // 下次路由跳转或绑定用户时重试
+                throw error
+            })
+            .then((visitorId) => {
+                reportEvent(visitorId, config)
+                reportError(visitorId, config)
+                reportPerformance(visitorId, config)
+                return visitorId
+            })
+
         return this.initPromise
     }
 
     public async setUserId(userId: string) {
-        await this.init()
-        let url = this.config.baseUrl + this.config.uv.updateApi
-        await reportFetch(url, {
-            visitorId: this.visitorId,
-            userId: userId
-        })
+        const visitorId = await this.init()
+        const url = this.config.baseUrl + this.config.uv.updateApi
+        await reportFetch(url, { visitorId, userId })
     }
 }
