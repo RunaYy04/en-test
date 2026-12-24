@@ -63,11 +63,12 @@
 
 
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue'
+import { ref, watch } from 'vue'
 import type { Course } from '@en/common/course';
 import { ElMessage } from 'element-plus';
 import { uploadUrl } from '@/apis';
 import type { CreatePayDto } from '@en/common/pay';
+import { getMyCourse } from '@/apis/course';
 import { createPay } from '@/apis/pay';
 import { useSocket } from '@/hooks/useSocket';
 const { getSocket } = useSocket();
@@ -78,22 +79,33 @@ const props = defineProps<{
 const isPay = ref(false); //是否支付中
 const timeExpire = ref(0); //支付剩余时间
 
-watch(modelValue, (newVal) => {
+watch(isPay, (paying, _, onCleanup) => {
+    if (!paying) return;
     const socket = getSocket();
-    if (newVal) {
-        socket?.on('paymentSuccess', () => {
-            ElMessage.success({
-                message: '支付成功',
-                duration: 10000 //10秒后自动关闭
-            });
-            close();
-        });
-    } else {
-        socket?.off('paymentSuccess');
-    }
-})
+    const courseId = props.course?.id;
+    if (!socket || !courseId) return;
 
-onUnmounted(() => getSocket()?.off('paymentSuccess'));
+    let active = true;
+    // 推送只包含用户 ID，收到通知或重连后都要确认当前课程已购。
+    const checkPayment = async () => {
+        const res = await getMyCourse().catch(() => null); // 请求错误由 Axios 拦截器提示
+        if (!active || !res || res.code !== 200) return;
+        if (!res.data.some(course => course.id === courseId)) return;
+
+        active = false;
+        ElMessage.success({ message: '支付成功', duration: 10000 });
+        close();
+    };
+
+    socket.on('paymentSuccess', checkPayment);
+    socket.on('connect', checkPayment);
+
+    onCleanup(() => {
+        active = false;
+        socket.off('paymentSuccess', checkPayment);
+        socket.off('connect', checkPayment);
+    });
+});
 
 //图片地址
 const imageSrc = (url: string) => {

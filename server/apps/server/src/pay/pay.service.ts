@@ -79,7 +79,7 @@ export class PayService {
 
   async notify(req: Request) {
     try {
-      await this.prismaService.$transaction(async (tx) => {
+      const userId = await this.prismaService.$transaction(async (tx) => {
         //1.更新支付库 支付时间 + 支付宝交易号 + 支付状态
         const paymentRecord = await tx.paymentRecord.update({
           where: {
@@ -103,9 +103,10 @@ export class PayService {
           },
         });
 
-        //加一个通知前端socket
-        this.socketGateway.emitPaymentSuccess(body.userId);
+        return body.userId;
       });
+      // 事务提交后再通知，确保前端能查到购课记录。
+      this.socketGateway.emitPaymentSuccess(userId);
     } catch (error) {
       // 唯一性约束冲突（P2002）说明之前已入库，直接返回 success 停止支付宝重试
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
