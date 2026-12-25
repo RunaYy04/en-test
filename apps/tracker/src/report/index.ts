@@ -1,6 +1,6 @@
 export const report = async (url: string, body: any) => {
     const blob = new Blob([JSON.stringify(body)], { type: 'application/json' })
-    return navigator.sendBeacon(url, blob)
+    navigator.sendBeacon(url, blob)
 }
 
 

@@ -19,10 +19,8 @@ export const reportPv = (getVisitorId: () => Promise<string>, config: TrackerCon
                 referrer: document.referrer,
                 visitorId: await getVisitorId(),
             }
-            const queued = await report(config.baseUrl + config.pv.api, body)
-            if (!queued) throw new Error('sendBeacon 未能加入发送队列')
+            await report(config.baseUrl + config.pv.api, body)
         } catch (error) {
-            if (lastView === view) lastView = undefined
             console.warn('[Tracker] PV 上报失败', error)
         }
     }
