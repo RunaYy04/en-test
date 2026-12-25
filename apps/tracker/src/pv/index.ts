@@ -2,21 +2,19 @@ import type { PvDto, TrackerConfig } from '@en/common/tracker';
 import { report } from '@/report';
 
 export const reportPv = (getVisitorId: () => Promise<string>, config: TrackerConfig) => {
-    let lastView: Pick<PvDto, 'url' | 'path'> | undefined
+    let lastPath: string | undefined
 
     const reportView = async () => {
         const { href, protocol, host, hash, pathname } = window.location
-        const view = {
-            url: protocol + '//' + host,
-            path: href.includes('#') ? '/' + hash : pathname,
-        }
-        if (lastView?.url === view.url && lastView.path === view.path) return
-        lastView = view // 等待访客 ID 期间也可能触发重复的路由事件
+        const path = href.includes('#') ? '/' + hash : pathname
+        if (lastPath === path) return
+        lastPath = path
 
         try {
             const body: PvDto = {
-                ...view,
+                url: protocol + '//' + host,
                 referrer: document.referrer,
+                path,
                 visitorId: await getVisitorId(),
             }
             await report(config.baseUrl + config.pv.api, body)
