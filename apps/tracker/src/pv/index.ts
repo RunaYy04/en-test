@@ -2,17 +2,27 @@ import type { PvDto, TrackerConfig } from '@en/common/tracker';
 import { report } from '@/report';
 
 export const reportPv = (getVisitorId: () => Promise<string>, config: TrackerConfig) => {
+    let lastView: Pick<PvDto, 'url' | 'path'> | undefined
+
     const reportView = async () => {
         const { href, protocol, host, hash, pathname } = window.location
+        const view = {
+            url: protocol + '//' + host,
+            path: href.includes('#') ? '/' + hash : pathname,
+        }
+        if (lastView?.url === view.url && lastView.path === view.path) return
+        lastView = view // 等待访客 ID 期间也可能触发重复的路由事件
+
         try {
             const body: PvDto = {
-                url: protocol + '//' + host,
+                ...view,
                 referrer: document.referrer,
-                path: href.includes('#') ? '/' + hash : pathname,
                 visitorId: await getVisitorId(),
             }
-            await report(config.baseUrl + config.pv.api, body)
+            const queued = await report(config.baseUrl + config.pv.api, body)
+            if (!queued) throw new Error('sendBeacon 未能加入发送队列')
         } catch (error) {
+            if (lastView === view) lastView = undefined
             console.warn('[Tracker] PV 上报失败', error)
         }
     }
