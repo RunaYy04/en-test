@@ -57,7 +57,7 @@ const search = customRef<string>((track, trigger) => {
 const getList = async (word: string, id: number) => {
     try {
         const res = await getWordBookList({ word, page: 1, pageSize: 20 }, 5)
-        if (id === sequence && word === search.value && res.success) {
+        if (id === sequence && res.success) {
             wordList.value = res.data.list
         }
     } catch {
