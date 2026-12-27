@@ -43,12 +43,12 @@ const search = customRef<string>((track, trigger) => {
         },
         set(newValue) {
             value = newValue
-            const id = ++sequence
+            sequence++
             clearTimeout(timer)
             if (wordList.value.length) wordList.value = []
             timer = window.setTimeout(() => {
                 trigger()
-                if (newValue.trim()) getList(newValue, id)
+                if (newValue.trim()) getList(newValue, sequence)
             }, 500)
         }
     }
